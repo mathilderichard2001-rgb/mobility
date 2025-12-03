@@ -108,7 +108,7 @@ def process_batch_parallel(batch_of_locations, debug=False):
         ]
         
         mode_sequences = [ms for ms in mode_sequences if ms is not None]
-        
+
         ( 
             pl.concat(mode_sequences)
             .write_parquet(

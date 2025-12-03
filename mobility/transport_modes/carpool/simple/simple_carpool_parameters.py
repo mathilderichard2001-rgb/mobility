@@ -1,9 +1,12 @@
 from dataclasses import dataclass, field
-from mobility.parameters import ModeParameters
+#from mobility.parameters import ModeParameters
+
 from typing import List, Union, Dict
 
 @dataclass
-class SimpleCarpoolParameters(ModeParameters):
+#class SimpleCarpoolParameters(ModeParameters):
+class SimpleCarpoolParameters:
+    
     """
     Attributes:
         number_persons (int): number of persons in the vehicule.
@@ -63,7 +66,8 @@ class SimpleCarpoolParameters(ModeParameters):
     revenue_passengers_r1: float = 1.5
     
     def __post_init__(self):
-        self.name = "simple_carpool" + str(self.number_persons)
+        self.name = "carpool"
+        #+ str(self.number_persons)
     
     
     

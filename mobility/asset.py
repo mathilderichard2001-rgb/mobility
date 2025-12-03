@@ -1,6 +1,8 @@
 import json
 import hashlib
 import pathlib
+from pathlib import Path
+
 
 import geopandas as gpd
 
@@ -80,9 +82,22 @@ class Asset(ABC):
             
             else:
                 return value
-    
+            
+        def default_serializer(o):
+            # Pour les paths
+            if isinstance(o, Path):
+                return str(o)
+        
+            # Pour les objets avec __dict__
+            if hasattr(o, "__dict__"):
+                return o.__dict__
+        
+            # Fallback : représentation texte
+            return str(o)
+
+
         hashable_inputs = {k: serialize(v) for k, v in self.inputs.items()}
-        serialized_inputs = json.dumps(hashable_inputs, sort_keys=True).encode('utf-8')
+        serialized_inputs = json.dumps(hashable_inputs,default=default_serializer, sort_keys=True).encode('utf-8')
         
         return hashlib.md5(serialized_inputs).hexdigest()
     

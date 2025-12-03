@@ -57,7 +57,7 @@ class TopKModeSequenceSearch:
         tmp_path = parent_folder_path / "tmp_results"
         shutil.rmtree(tmp_path, ignore_errors=True)
         os.makedirs(tmp_path)
-        
+
         # Prepare a list of location chains
         spat_chains = ( 
             pl.scan_parquet(chains_path)
@@ -81,28 +81,59 @@ class TopKModeSequenceSearch:
         
         mode_id = {n: i for i, n in enumerate(modes)}
         id_to_mode = {i: n for i, n in enumerate(modes)}
-    
-        costs = ( 
-            costs_aggregator.get_costs_by_od_and_mode(
-                ["cost"],
-                congestion=True,
-                detail_distances=False
-            )
-            .with_columns(
-                mode_id=pl.col("mode").replace_strict(mode_id, return_dtype=pl.UInt8())
-            )
+
+
+
+
+        costs = costs_aggregator.get_costs_by_od_and_mode(
+            ["cost"],
+            congestion=True,
+            detail_distances=False
+        )
+        
+
+
+
+        costs = costs.with_columns(
+            mode_id=pl.col("mode").replace_strict(mode_id, return_dtype=pl.UInt8())
         )
 
+        # conversion finale
         costs = {(row["from"], row["to"], row["mode_id"]): row["cost"] for row in costs.to_dicts()}
-            
-        is_return_mode = {mode_id[k]: v["is_return_mode"] for  k, v in modes.items()}
         
+
+        is_return_mode = {mode_id[k]: v["is_return_mode"] for  k, v in modes.items()}
+        # missing_keys = [k for k in costs.keys() if None in k]
+        # missing_values = [k for k, v in costs.items() if v is None]
+        
+        # print("✓ Vérification des NA dans le dictionnaire des coûts")
+        # print("Clés avec NA :", missing_keys)
+        # print("Valeurs avec NA :", missing_values)
+
+        # assert not missing_keys, "❌ Des NA trouvés dans les clés (from, to, mode_id)"
+        # assert not missing_values, "❌ Des NA trouvés dans les valeurs de coûts"
+        # print("✓ Aucun NA trouvé dans costs")
+
         leg_modes = defaultdict(list)
         for (from_, to_, mode) in costs.keys():
             if not is_return_mode[mode]:
                 leg_modes[(from_, to_)].append(mode)
+                
+        # 3) Vérifier que tous les mode_id dans leg_modes existent bien dans mode_id.values()
+        all_modes_in_leg_modes = {m for modes_list in leg_modes.values() for m in modes_list}
+        undefined_modes = [m for m in all_modes_in_leg_modes if m not in mode_id.values()]
         
+        if undefined_modes:
+            print("⚠️ mode_id non définis dans leg_modes :", undefined_modes)
+        else:
+            print("✅ Tous les mode_id de leg_modes sont valides")
         
+        # 4) Exemple des 10 premiers éléments pour inspection manuelle
+        print("\nExtrait (10 premiers OD) :")
+        for i, (od, modes_list) in enumerate(list(leg_modes.items())[:10]):
+            print(f"  OD {od} → modes = {modes_list}")
+                
+
         if parameters.mode_sequence_search_parallel is False:
             
             logging.info("Finding probable mode sequences for the spatialized trip chains...")
@@ -152,8 +183,10 @@ class TopKModeSequenceSearch:
                 )
                 
                 process.wait()
-    
-            
+
+
+
+        
         # Agregate all mode sequences chunks
         all_results = (
             spat_chains.select(["demand_group_id", "motive_seq_id", "dest_seq_id"])
@@ -162,7 +195,7 @@ class TopKModeSequenceSearch:
                 mode=pl.col("mode_index").replace_strict(id_to_mode)
             )
         )
-        
+   
         mode_sequences = (
             all_results
             .group_by(["demand_group_id", "motive_seq_id", "dest_seq_id", "mode_seq_index"])
@@ -173,7 +206,6 @@ class TopKModeSequenceSearch:
                 mode_index=pl.col("mode_index").list.join("-")
             )
         )
-        
         mode_sequences = add_index(
             mode_sequences,
             col="mode_index",
